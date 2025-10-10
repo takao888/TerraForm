@@ -30,8 +30,10 @@ override.tf.json
 terraform.rc
 
 # Lambda deployment packages
-modules/lambda/dist/
-modules/lambda/src/*/
+lambda-packages/
+
+# Lambda source code (別の開発者が追加するため、Gitで管理)
+# lambda-src/ は管理対象に含める
 
 # OS generated files
 .DS_Store

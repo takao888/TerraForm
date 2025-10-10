@@ -127,12 +127,19 @@ data "archive_file" "lambda" {
   type        = "zip"
   output_path = "${path.cwd}/lambda-packages/${each.value.name}.zip"
   
-  source {
-    content = templatefile("${path.module}/lambda-template.py", {
-      function_name = each.value.name
-      description   = each.value.description
-    })
-    filename = "lambda_function.py"
+  # カスタムソースディレクトリが存在する場合はそれを使用、なければテンプレートを使用
+  source_dir = fileexists("${path.cwd}/lambda-src/${each.value.name}/lambda_function.py") ? "${path.cwd}/lambda-src/${each.value.name}" : null
+  
+  dynamic "source" {
+    # カスタムソースが存在しない場合のみテンプレートを使用
+    for_each = fileexists("${path.cwd}/lambda-src/${each.value.name}/lambda_function.py") ? [] : [1]
+    content {
+      content = templatefile("${path.module}/lambda-template.py", {
+        function_name = each.value.name
+        description   = each.value.description
+      })
+      filename = "lambda_function.py"
+    }
   }
 }
 
@@ -267,9 +274,13 @@ resource "aws_sfn_state_machine" "main" {
   name     = "${var.project_name}-state-machine"
   role_arn = aws_iam_role.step_functions.arn
 
-  definition = templatefile("${path.module}/step-functions-definition.json", {
-    lambda_functions = { for name, func in aws_lambda_function.main : name => func.arn }
-  })
+  # カスタム定義ファイルが存在する場合はそれを使用、なければデフォルトを使用
+  definition = templatefile(
+    fileexists("${path.module}/step-functions-custom.json") ? "${path.module}/step-functions-custom.json" : "${path.module}/step-functions-definition.json",
+    {
+      lambda_functions = { for name, func in aws_lambda_function.main : name => func.arn }
+    }
+  )
 
   logging_configuration {
     log_destination        = "${aws_cloudwatch_log_group.step_functions.arn}:*"

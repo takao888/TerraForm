@@ -1,0 +1,85 @@
+{
+  "Comment": "カスタマイズ可能なStep Functions定義 - 別の開発者が編集",
+  "StartAt": "ProcessData",
+  "States": {
+    "ProcessData": {
+      "Type": "Task",
+      "Resource": "${lambda_functions.data-processor}",
+      "Comment": "データ処理ステップ",
+      "Parameters": {
+        "data.$": "$.input_data",
+        "config.$": "$.processing_config"
+      },
+      "ResultPath": "$.processing_result",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "Next": "HandleProcessingError",
+          "ResultPath": "$.error"
+        }
+      ],
+      "Next": "CheckProcessingResult"
+    },
+    
+    "CheckProcessingResult": {
+      "Type": "Choice",
+      "Comment": "処理結果の判定",
+      "Choices": [
+        {
+          "Variable": "$.processing_result.statusCode",
+          "NumericEquals": 200,
+          "Next": "SendNotification"
+        }
+      ],
+      "Default": "HandleProcessingError"
+    },
+    
+    "SendNotification": {
+      "Type": "Task",
+      "Resource": "${lambda_functions.notification-sender}",
+      "Comment": "通知送信ステップ",
+      "Parameters": {
+        "message.$": "$.processing_result.body",
+        "recipient.$": "$.notification_config.recipient"
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "Next": "HandleNotificationError",
+          "ResultPath": "$.notification_error"
+        }
+      ],
+      "End": true
+    },
+    
+    "HandleProcessingError": {
+      "Type": "Fail",
+      "Comment": "データ処理エラーハンドリング",
+      "Cause": "Data processing failed",
+      "Error": "ProcessingError"
+    },
+    
+    "HandleNotificationError": {
+      "Type": "Fail", 
+      "Comment": "通知送信エラーハンドリング",
+      "Cause": "Notification sending failed",
+      "Error": "NotificationError"
+    }
+  }
+}
