@@ -1,0 +1,53 @@
+# AWS Configuration
+aws_region = "ap-northeast-1"
+
+# Project Configuration
+project_name = "my-existing-vpc-project"
+
+# Default Tags
+default_tags = {
+  Project   = "my-existing-vpc-project"
+  Owner     = "your-name"
+  ManagedBy = "terraform"
+}
+
+# Existing Infrastructure (要変更)
+existing_vpc_id = "vpc-1234567890abcdef0"  # 実際のVPC IDに変更してください
+
+# 起動したいEC2インスタンスのIDリスト
+existing_instance_ids = [
+  "i-1234567890abcdef0",  # 実際のインスタンス IDに変更してください
+  # "i-0987654321fedcba1"  # 複数ある場合は追加
+]
+
+# Lambda Functions Configuration
+lambda_functions = [
+  {
+    name        = "data-processor"
+    runtime     = "python3.11"
+    handler     = "lambda_function.lambda_handler"
+    timeout     = 60
+    memory_size = 256
+    description = "Data processing Lambda function"
+    vpc_access  = false  # VPC内リソースアクセスが不要な場合は false
+    environment_variables = {
+      ENV       = "prod"
+      LOG_LEVEL = "INFO"
+      API_URL   = "https://api.example.com"
+    }
+  },
+  {
+    name        = "notification-sender"
+    runtime     = "python3.11"
+    handler     = "lambda_function.lambda_handler"
+    timeout     = 30
+    memory_size = 128
+    description = "Notification sending Lambda function"
+    vpc_access  = false
+    environment_variables = {
+      ENV         = "prod"
+      LOG_LEVEL   = "INFO"
+      SLACK_TOKEN = "your-slack-token"
+    }
+  }
+]

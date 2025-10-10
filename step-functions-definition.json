@@ -1,0 +1,43 @@
+{
+  "Comment": "Step Functions workflow for ${project_name}",
+  "StartAt": "ProcessData", 
+  "States": {
+    "ProcessData": {
+      "Type": "Task",
+      "Resource": "${lambda_functions.data-processor}",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "Next": "HandleError"
+        }
+      ],
+      "Next": "SendNotification"
+    },
+    "SendNotification": {
+      "Type": "Task", 
+      "Resource": "${lambda_functions.notification-sender}",
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "End": true
+    },
+    "HandleError": {
+      "Type": "Fail",
+      "Cause": "Lambda function failed",
+      "Error": "LambdaError"
+    }
+  }
+}
